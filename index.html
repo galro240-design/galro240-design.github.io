@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>האתר של גל</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fdf8f3;
+      --ink: #2b2433;
+      --muted: #6e6578;
+      --accent: #e8590c;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Rubik", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+      padding: 0 16px;
+    }
+    main { max-width: 640px; margin: 0 auto; padding: 72px 0 48px; }
+    .hello {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: clamp(2.4rem, 8vw, 3.6rem); font-weight: 800; line-height: 1.1; margin-bottom: 16px; }
+    h1 span { color: var(--accent); }
+    .lead { font-size: 1.15rem; color: var(--muted); margin-bottom: 40px; }
+    .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 48px; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(43, 36, 51, 0.06);
+    }
+    .card .icon { font-size: 1.8rem; margin-bottom: 8px; }
+    .card h2 { font-size: 1.05rem; margin-bottom: 4px; }
+    .card p { font-size: 0.95rem; color: var(--muted); }
+    footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid #e9e1d8; padding-top: 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="hello">👋 שלום!</div>
+    <h1>זה האתר <span>הראשון</span> שלי</h1>
+    <p class="lead">בניתי אותו כדי ללמוד איך עובדים עם GitHub. בקרוב יהיה כאן עוד הרבה.</p>
+
+    <section class="cards">
+      <div class="card">
+        <div class="icon">🎨</div>
+        <h2>עיצוב</h2>
+        <p>אני אוהבת ליצור דברים יפים.</p>
+      </div>
+      <div class="card">
+        <div class="icon">💻</div>
+        <h2>קוד</h2>
+        <p>לומדת לבנות אתרים צעד אחר צעד.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🚀</div>
+        <h2>מה הלאה</h2>
+        <p>עוד פרויקטים בדרך.</p>
+      </div>
+    </section>
+
+    <footer>נבנה עם ❤️ ומתארח ב-GitHub Pages</footer>
+  </main>
+</body>
+</html>
