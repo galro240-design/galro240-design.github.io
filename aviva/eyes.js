@@ -1,5 +1,5 @@
 // הפנים: תזוזות הראש, מתי ממצמצים, עד כמה העיניים עצומות, ומה הצבע שלהן. התמונה מהמצלמה נבדקת כאן בדפדפן, לא נשמרת ולא נשלחת.
-const Eyes = { mode: null, value: 0, face: false, lost: 0, open: .1, limit: .5, closed: false, since: 0, held: false, finder: null, stream: null, last: 0, cost: 0, blink: 0, peak: 0, up: 0, tints: [], tint: null, onBlink: null, head: [0, 0, 0], rest: null };
+const Eyes = { mode: null, value: 0, face: false, lost: 0, open: .1, limit: .5, closed: false, since: 0, held: false, finder: null, stream: null, last: 0, cost: 0, blink: 0, peak: 0, up: 0, tints: [], tint: null, onBlink: null, head: [0, 0, 0], rest: null, stay: .42, wink: .37, base: .1 };
 
 async function loadEyes() {
   if (Eyes.finder) return; const lib = await import('./lib/vision_bundle.mjs'), url = f => new URL('lib/' + f, document.baseURI).href;
@@ -16,7 +16,7 @@ function headOf(P, ar) {
   if (!Eyes.rest) Eyes.rest = raw.slice(); const gain = [3.4, 4.2, 2.4]; for (let k = 0; k < 3; k++) { Eyes.rest[k] += (raw[k] - Eyes.rest[k]) * .004; let d = raw[k] - Eyes.rest[k]; d = Math.sign(d) * Math.max(0, Math.abs(d) - .012); Eyes.head[k] += (Math.tanh(d * gain[k]) - Eyes.head[k]) * .35; }
 }
 // מצמוץ: עלייה קצרה וירידה, פחות מחצי שנייה
-function blinkOf(now) { const lim = Math.min(Eyes.limit, 1) * .75; if (Eyes.value > lim) { if (!Eyes.up) Eyes.up = now; } else { if (Eyes.up && now - Eyes.up < 480) Eyes.onBlink?.(); Eyes.up = 0; } }
+function blinkOf(now) { const v = Eyes.value; Eyes.base += (v - Eyes.base) * (v > Eyes.base ? .03 : .3); const lim = Math.max(Eyes.wink, Eyes.base + .16); if (Eyes.value > lim) { if (!Eyes.up) Eyes.up = now; } else { if (Eyes.up && now - Eyes.up < 480) Eyes.onBlink?.(); Eyes.up = 0; } }
 
 // צבע העיניים: פיקסלים מתוך הקשתית, ביחס ללובן העין באותה תמונה, כדי שצבע האור בחדר ישפיע פחות
 const eyeCv = document.createElement('canvas'); eyeCv.width = 96; eyeCv.height = 48; const eyeCx = eyeCv.getContext('2d', { willReadFrequently: true });
@@ -48,7 +48,8 @@ function readEyes(dt) {
     }
     if (!Eyes.face) Eyes.lost += dt;
   } else Eyes.value = Eyes.held ? 1 : 0;
+  // עצומות = קרוב למה שנמדד כשביקשנו לעצום. עפעף נמוך, כמו בהסתכלות למטה אל טלפון, לא נחשב.
   // מצמוץ קצר לא נחשב. רק עיניים שנשארות עצומות
-  const now = Eyes.lost > (Eyes.closed ? 5 : 1.5) ? false : Eyes.closed ? Eyes.value > Eyes.limit * .85 : Eyes.value > Eyes.limit;
+  const now = Eyes.lost > (Eyes.closed ? 5 : 1.5) ? false : Eyes.closed ? Eyes.value > Eyes.stay : Eyes.value > Eyes.limit;
   Eyes.since = now === Eyes.closed ? 0 : Eyes.since + dt; if (Eyes.since > (Eyes.closed ? .22 : .45)) { Eyes.closed = now; Eyes.since = 0; }
 }

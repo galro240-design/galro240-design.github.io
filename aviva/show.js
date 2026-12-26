@@ -29,7 +29,9 @@ async function sample(sec, run) { // אוספים מדידות חדשות. במ�
 async function learn(run) {
   Eyes.limit = 2; tell('להסתכל על המסך.'); await wait(1); const open = await sample(2.2, run); if (run !== S.run) return false; if (open === null) return 'face';
   tell('עכשיו לעצום עיניים. כשנשמע צליל, לפקוח.'); await wait(1.6); const shut = await sample(2.2, run); if (run !== S.run) return false; bell(); await wait(.9);
-  Eyes.open = open; if (shut === null || shut - open < .15) { Eyes.limit = Math.max(.5, Math.min(.62, open + .45)); return 'ok'; } /* לא בטוח: ממשיכים, ותמונה תצא בכל מקרה */ Eyes.limit = open + (shut - open) * .55; if (open < .5) Eyes.limit = Math.min(.62, Eyes.limit); return 'ok';
+  Eyes.open = Eyes.base = open; const gap = shut === null ? 0 : shut - open;
+  if (gap < .28) { Eyes.limit = Eyes.stay = 9; Eyes.wink = open + Math.max(.1, gap * .5); return 'ok'; } // משקפיים או אור שמסתירים: לא סופרים עצימה, כדי לא לטעות. מצמוצים וראש ממשיכים
+  Eyes.limit = shut - gap * .22; Eyes.stay = shut - gap * .36; Eyes.wink = open + gap * .42; return 'ok';
 }
 
 async function begin(mode) {
@@ -39,7 +41,7 @@ async function begin(mode) {
       try { say('מפעילה מצלמה'); await openCamera(); await loadEyes(); }
       catch (e) { console.error(e); closeCamera(); say(e.name === 'NotAllowedError' ? 'צריך לאשר את המצלמה כדי להתחיל. אם הדף נפתח בתוך וואטסאפ, לפתוח אותו בספארי או בכרום.' : 'לא הצלחתי להפעיל את המצלמה.'); return; }
     }
-    await s; say(''); Object.assign(Eyes, { mode, value: 0, face: false, lost: 0, closed: false, since: 0, held: false, limit: .5, open: .1, up: 0, tints: [], tint: null, onBlink: null }); S.goalEye = [0, 0, 0]; S.eye = [0, 0, 0]; Colors.reset(); S.blinks = []; S.open = 1; S.done = 0; Object.assign(Eyes, { head: [0, 0, 0], rest: null }); el('start').classList.add('off'); el('end').classList.remove('on'); el('stop').hidden = false; S.phase = 'learn'; stayOn(); S.goal = .10; S.live = 1;
+    await s; say(''); Object.assign(Eyes, { mode, value: 0, face: false, lost: 0, closed: false, since: 0, held: false, limit: .5, stay: .42, wink: .37, base: .1, open: .1, up: 0, tints: [], tint: null, onBlink: null }); S.goalEye = [0, 0, 0]; S.eye = [0, 0, 0]; Colors.reset(); S.blinks = []; S.open = 1; S.done = 0; Object.assign(Eyes, { head: [0, 0, 0], rest: null }); el('start').classList.add('off'); el('end').classList.remove('on'); el('stop').hidden = false; S.phase = 'learn'; stayOn(); S.goal = .10; S.live = 1;
     if (mode === 'camera') {
       const r = await learn(run); if (run !== S.run) return;
       if (r !== 'ok') { stop(); say('לא רואים פנים. לשבת מול המצלמה, שהאור יהיה מלפנים, ולנסות שוב.'); return; }
