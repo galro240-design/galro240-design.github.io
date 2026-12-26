@@ -21,22 +21,29 @@ function blinkOf(now) { const v = Eyes.value; Eyes.base += (v - Eyes.base) * (v 
 // צבע העיניים: פיקסלים מתוך הקשתית, ביחס ללובן העין באותה תמונה, כדי שצבע האור בחדר ישפיע פחות
 const eyeCv = document.createElement('canvas'); eyeCv.width = 96; eyeCv.height = 48; const eyeCx = eyeCv.getContext('2d', { willReadFrequently: true });
 const lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+// מדידה גסה לצבע שיש בעיניים אמיתיות. בחום יש יותר אדום מירוק, בכחול הרבה יותר ירוק וכחול מאדום
+function real([r, g, b]) {
+  const h = Math.log(g / r), warm = clamp((Math.log(r / b) - .1) / 1.3), mix = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t), brown = mix([150, 88, 62], [186, 124, 48], warm);
+  const S = [[.12, brown], [.20, [150, 128, 62]], [.28, [92, 138, 96]], [.38, [72, 128, 186]]]; let c = S[0][1]; for (let i = 1; i < S.length; i++) c = mix(c, S[i][1], clamp((h - S[i - 1][0]) / (S[i][0] - S[i - 1][0]))); return c.map(lin);
+}
 function readTint(v, P) {
-  if (P.length < 478 || Eyes.tints.length > 900) return; const vw = v.videoWidth || v.naturalWidth || v.width, vh = v.videoHeight || v.naturalHeight || v.height;
+  if (P.length < 478 || Eyes.tints.length > 160) return; const vw = v.videoWidth || v.naturalWidth || v.width, vh = v.videoHeight || v.naturalHeight || v.height;
   for (const [ic, a, b, top, bot] of [[468, 33, 133, 159, 145], [473, 362, 263, 386, 374]]) {
     const pt = i => [P[i].x * vw, P[i].y * vh], A = pt(a), B = pt(b), I = pt(ic), w = Math.hypot(A[0] - B[0], A[1] - B[1]); if (w < 14) continue;
     let r = 0; for (let k = 1; k <= 4; k++) { const q = pt(ic + k); r += Math.hypot(q[0] - I[0], q[1] - I[1]) / 4; }
     const x0 = (A[0] + B[0]) / 2 - w * .6, y0 = (A[1] + B[1]) / 2 - w * .3, z = 96 / (w * 1.2); eyeCx.drawImage(v, x0, y0, w * 1.2, w * .6, 0, 0, 96, 48);
-    const D = eyeCx.getImageData(0, 0, 96, 48).data, cx = (I[0] - x0) * z, cy = (I[1] - y0) * z, R = r * z, t = (pt(top)[1] - y0) * z, d = (pt(bot)[1] - y0) * z, iris = [], white = [];
+    const D = eyeCx.getImageData(0, 0, 96, 48).data, cx = (I[0] - x0) * z, cy = (I[1] - y0) * z, R = r * z, t = (pt(top)[1] - y0) * z, d = (pt(bot)[1] - y0) * z, iris = [], white = [], pupil = [];
     for (let y = Math.max(0, Math.ceil(t + 1.5)); y < Math.min(48, d - 1); y++) for (let x = 0; x < 96; x++) {
       const q = Math.hypot(x - cx, y - cy) / R, i = (y * 96 + x) * 4, c = [lin(D[i]), lin(D[i + 1]), lin(D[i + 2])], l = c[0] * .3 + c[1] * .59 + c[2] * .11;
-      if (q > .45 && q < .86) iris.push([l, c]); else if (q > 1.15 && q < 1.9 && Math.abs(y - (t + d) / 2) < (d - t) * .25) white.push([l, c]);
+      if (q < .30) pupil.push([l, c]); else if (q > .48 && q < .86) iris.push([l, c]); else if (q > 1.15 && q < 1.9 && Math.abs(y - (t + d) / 2) < (d - t) * .25) white.push([l, c]);
     }
     if (iris.length < 25 || white.length < 8) continue; iris.sort((p, q) => p[0] - q[0]); white.sort((p, q) => q[0] - p[0]);
     const mean = l => [0, 1, 2].map(k => l.reduce((s, p) => s + p[1][k], 0) / l.length), c = mean(iris.slice(iris.length * .25 | 0, Math.ceil(iris.length * .7))), n = mean(white.slice(0, Math.ceil(white.length * .35))); // בלי האישון ובלי ההשתקפויות
-    if (Math.min(...n) < .01) continue; const q = c.map((x, k) => x / n[k]), mx = Math.max(1, ...q); Eyes.tints.push(q.map(x => x / mx));
+    // האישון שחור. כל אור שרואים בו הוא השתקפות של המסך או של המשקפיים, ולכן מחסירים אותו מהכול
+    if (pupil.length < 6) continue; pupil.sort((p, q) => p[0] - q[0]); const k0 = mean(pupil.slice(0, Math.ceil(pupil.length * .5)));
+const q = c.map((x, k) => Math.max(.0005, x - k0[k]) / Math.max(.01, n[k] - k0[k])); Eyes.tints.push(q);
   }
-  if (Eyes.tints.length >= 6 && Eyes.tints.length % 4 < 2) { const m = k => { const l = Eyes.tints.map(t => t[k]).sort((p, q) => p - q); return l[l.length >> 1]; }; Eyes.tint = [m(0), m(1), m(2)]; }
+  if (Eyes.tints.length >= 6 && Eyes.tints.length % 4 < 2) { const m = k => { const l = Eyes.tints.map(t => t[k]).sort((p, q) => p - q); return l[l.length >> 1]; }; Eyes.tint = real([m(0), m(1), m(2)]); }
 }
 
 function readEyes(dt) {
