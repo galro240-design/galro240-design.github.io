@@ -21,10 +21,11 @@ function blinkOf(now) { const v = Eyes.value; Eyes.base += (v - Eyes.base) * (v 
 // צבע העיניים: פיקסלים מתוך הקשתית, ביחס ללובן העין באותה תמונה, כדי שצבע האור בחדר ישפיע פחות
 const eyeCv = document.createElement('canvas'); eyeCv.width = 96; eyeCv.height = 48; const eyeCx = eyeCv.getContext('2d', { willReadFrequently: true });
 const lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
-// מדידה גסה לצבע שיש בעיניים אמיתיות. בחום יש יותר אדום מירוק, בכחול הרבה יותר ירוק וכחול מאדום
-function real([r, g, b]) {
-  const h = Math.log(g / r), warm = clamp((Math.log(r / b) - .1) / 1.3), mix = (a, c, t) => a.map((v, i) => v + (c[i] - v) * t), brown = mix([150, 88, 62], [186, 124, 48], warm);
-  const S = [[.12, brown], [.20, [150, 128, 62]], [.28, [92, 138, 96]], [.38, [72, 128, 186]]]; let c = S[0][1]; for (let i = 1; i < S.length; i++) c = mix(c, S[i][1], clamp((h - S[i - 1][0]) / (S[i][0] - S[i - 1][0]))); return c.map(lin);
+// מהמדידה לצבע. המשקלים נלמדו מ-73 זוגות עיניים בתאורות שונות: בעיניים חומות הקשתית אדומה וכהה יותר ביחס ללובן
+const EYES = { brown: [150, 88, 62], honey: [186, 124, 48], hazel: [150, 128, 62], green: [92, 138, 96], blue: [72, 128, 186] };
+function real([gr, bg, l]) {
+  const sig = x => 1 / (1 + Math.exp(-x)), mix = (a, c, t) => a.map((v, i) => v + (c[i] - v) * clamp(t)), brown = sig(-2.659 * gr - 1.564 * bg - 2.758 * l - 6.579), blue = sig(-.571 * gr + 3.079 * bg + .395 * l + .78);
+  const light = mix(EYES.green, EYES.blue, (blue - .22) / .22), dark = mix(EYES.brown, EYES.honey, (l + 3.2) / 1.4); return (brown > .5 ? mix(EYES.hazel, dark, (brown - .5) / .14) : mix(EYES.hazel, light, (.5 - brown) / .14)).map(lin);
 }
 function readTint(v, P) {
   if (P.length < 478 || Eyes.tints.length > 160) return; const vw = v.videoWidth || v.naturalWidth || v.width, vh = v.videoHeight || v.naturalHeight || v.height;
@@ -35,15 +36,15 @@ function readTint(v, P) {
     const D = eyeCx.getImageData(0, 0, 96, 48).data, cx = (I[0] - x0) * z, cy = (I[1] - y0) * z, R = r * z, t = (pt(top)[1] - y0) * z, d = (pt(bot)[1] - y0) * z, iris = [], white = [], pupil = [];
     for (let y = Math.max(0, Math.ceil(t + 1.5)); y < Math.min(48, d - 1); y++) for (let x = 0; x < 96; x++) {
       const q = Math.hypot(x - cx, y - cy) / R, i = (y * 96 + x) * 4, c = [lin(D[i]), lin(D[i + 1]), lin(D[i + 2])], l = c[0] * .3 + c[1] * .59 + c[2] * .11;
-      if (q < .30) pupil.push([l, c]); else if (q > .48 && q < .86) iris.push([l, c]); else if (q > 1.15 && q < 1.9 && Math.abs(y - (t + d) / 2) < (d - t) * .25) white.push([l, c]);
+      if (q < .30) pupil.push([l, c]); else if (q > .48 && q < .86) { if (y > cy - .15 * R) iris.push([l, c]); } else if (q > 1.15 && q < 1.9 && Math.abs(y - (t + d) / 2) < (d - t) * .25) white.push([l, c]);
     }
-    if (iris.length < 25 || white.length < 8) continue; iris.sort((p, q) => p[0] - q[0]); white.sort((p, q) => q[0] - p[0]);
+    if (iris.length < 15 || white.length < 8) continue; iris.sort((p, q) => p[0] - q[0]); white.sort((p, q) => q[0] - p[0]);
     const mean = l => [0, 1, 2].map(k => l.reduce((s, p) => s + p[1][k], 0) / l.length), c = mean(iris.slice(iris.length * .25 | 0, Math.ceil(iris.length * .7))), n = mean(white.slice(0, Math.ceil(white.length * .35))); // בלי האישון ובלי ההשתקפויות
     // האישון שחור. כל אור שרואים בו הוא השתקפות של המסך או של המשקפיים, ולכן מחסירים אותו מהכול
     if (pupil.length < 6) continue; pupil.sort((p, q) => p[0] - q[0]); const k0 = mean(pupil.slice(0, Math.ceil(pupil.length * .5)));
-const q = c.map((x, k) => Math.max(.0005, x - k0[k]) / Math.max(.01, n[k] - k0[k])); Eyes.tints.push(q);
+const ir = c.map((x, k) => Math.max(.0015, x - k0[k])), wh = n.map((x, k) => Math.max(.01, x - k0[k])), lum = a => a[0] * .3 + a[1] * .59 + a[2] * .11, ln = Math.log; Eyes.tints.push([ln(ir[1] / ir[0]) - ln(wh[1] / wh[0]), ln(ir[2] / ir[1]) - ln(wh[2] / wh[1]), ln(lum(ir) / lum(wh))].map(v => clamp(v, -4, 4)));
   }
-  if (Eyes.tints.length >= 6 && Eyes.tints.length % 4 < 2) { const m = k => { const l = Eyes.tints.map(t => t[k]).sort((p, q) => p - q); return l[l.length >> 1]; }; Eyes.tint = real([m(0), m(1), m(2)]); }
+  if (Eyes.tints.length >= 6 && Eyes.tints.length % 4 < 2) { const m = k => { const l = Eyes.tints.map(t => t[k]).sort((p, q) => p - q); const q = l.length >> 2, mid = l.slice(q, l.length - q); return mid.reduce((x, y) => x + y, 0) / mid.length; }; Eyes.tint = real([m(0), m(1), m(2)]); }
 }
 
 function readEyes(dt) {
