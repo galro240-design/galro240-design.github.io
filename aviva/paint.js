@@ -3,9 +3,10 @@
 const Paint = (() => {
   let W = 1920, H = 1080; const cv = document.getElementById('c'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   const FS = `#version 300 es
-precision highp float;precision highp sampler2D;
+precision highp float;precision highp int;precision highp sampler2D;
 uniform sampler2D uA,uB,uT,uK,uQ;uniform float N,rate,t,seed,live,show,glow;uniform vec2 dim;out vec4 o;
-float h2(vec2 p){p=fract(p*vec2(123.34,456.21)+seed*.0137);p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// רעש במספרים שלמים, כדי שגם כרטיסי מסך של טלפונים יחשבו אותו ערך משני צדי כל משבצת, בלי תפרים בתמונה
+float h2(vec2 p){ivec2 i=ivec2(floor(p));uvec3 v=uvec3(uint(i.x),uint(i.y),uint(int(seed*64.)))*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return float(v.x>>8u)/16777216.;}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y)*2.-1.;}
 float at(float x){x=abs(x);x=1.-abs(1.-x);return texture(uT,vec2((clamp(x,0.,1.)*1023.+.5)/1024.,.5)).r;}
 vec4 A(float s){return texture(uA,vec2((clamp(s*rate,0.,N-1.)+.5)/N,.5));}
